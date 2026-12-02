@@ -1009,8 +1009,8 @@ ul.plain{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px}
         <tr><td>Caffè (facoltativo)</td><td class="mono">1–2 caffè 45' prima</td><td>Utile prima delle sessioni dure. Evitalo dopo le 16 se ti alleni tardi e dormi male.</td></tr>
         <tr><td>Acqua</td><td class="mono">2,5–3 L + 0,5–0,75 L per ora di allenamento</td><td>Nelle sessioni oltre i 60' aggiungi un pizzico di sale o elettroliti.</td></tr>
         <tr><td>Vitamina D3</td><td class="mono">1 compressa da 2000 UI al giorno, con la colazione</td><td>Ce l'hai. D'inverno sei spesso basso: 2000 UI al giorno è una dose di mantenimento sicura (il limite per un adulto è 4000). Prendila tutti i giorni da ottobre ad aprile, con un pasto che ha dei grassi. Se il medico ti ha indicato un'altra dose, vale la sua; a fine inverno rifai gli esami per vedere se basta.</td></tr>
-        <tr><td>Magnesio</td><td class="mono">Dose dell'etichetta, con la cena</td><td>Ce l'hai. Aiuta muscoli, recupero e sonno, e il corpo lo usa anche per attivare la vitamina D. A stomaco pieno: alcune forme a digiuno sciolgono l'intestino. Non superare la dose indicata.</td></tr>
-        <tr><td>Ashwagandha</td><td class="mono">Dose dell'etichetta (di solito 300–600 mg), con la cena</td><td>Ce l'hai. Può aiutare con stress e sonno, ma servono 4–8 settimane di uso costante; poi 2–4 settimane di pausa ogni 8–12. Non prenderla con problemi o farmaci per la tiroide, o con farmaci per ansia e sonno. Se compaiono stanchezza strana, nausea o urine molto scure, sospendi e senti il medico.</td></tr>
+        <tr><td>Magnesio</td><td class="mono">3 compresse (300 mg) al giorno, con la cena</td><td>Ce l'hai. Aiuta muscoli, recupero e sonno, e il corpo lo usa anche per attivare la vitamina D. A stomaco pieno: alcune forme a digiuno sciolgono l'intestino. Non superare le 3 compresse; se l'intestino si scioglie, scendi a 2.</td></tr>
+        <tr><td>Ashwagandha</td><td class="mono">2 caramelle gommose al giorno, con la cena</td><td>Ce l'hai. Non superare le 2: contengono maltitolo e sorbitolo, che in quantità sono lassativi (calorie trascurabili). Può aiutare con stress e sonno, ma servono 4–8 settimane di uso costante; poi 2–4 settimane di pausa ogni 8–12. Non prenderla con problemi o farmaci per la tiroide, o con farmaci per ansia e sonno. Se compaiono stanchezza strana, nausea o urine molto scure, sospendi e senti il medico.</td></tr>
         <tr><td>Spirulina</td><td class="mono">4 compresse da 500 mg (2 g), con il pranzo</td><td>Ce l'hai. Porta un po' di ferro, vitamine e antiossidanti; per le proteine conta poco (2 g ne danno poco più di 1 g). Se le tue compresse sono da 1 g, ne bastano 2. Se ti gonfia, i primi giorni prendine la metà. Scegli marche che dichiarano i controlli su metalli pesanti.</td></tr>
       </tbody>
     </table></div>
@@ -2670,8 +2670,8 @@ const INTEG = [
   {k:"vitd", n:"Vitamina D3", tl:"vitamina D3", dose:"1 compressa da 2000 UI", when:"con la colazione", slot:"colazione", note:"Con un pasto che ha dei grassi si assorbe meglio"},
   {k:"spirulina", n:"Spirulina", tl:"spirulina", dose:"4 compresse da 500 mg", when:"con il pranzo", slot:"pranzo", note:"Se sono da 1 g ne bastano 2"},
   {k:"omega", n:"Omega-3", dose:"1–2 g di EPA+DHA", when:"con la cena", slot:"cena", note:"Con i grassi del pasto si assorbe meglio"},
-  {k:"magnesio", n:"Magnesio", tl:"magnesio", dose:"dose dell'etichetta", when:"con la cena", slot:"cena", note:"A stomaco pieno, 1–2 ore prima di dormire"},
-  {k:"ashwa", n:"Ashwagandha", tl:"ashwagandha", dose:"dose dell'etichetta (300–600 mg)", when:"con la cena", slot:"cena", note:"Effetto dopo 4–8 settimane; poi 2–4 settimane di pausa"},
+  {k:"magnesio", n:"Magnesio", tl:"magnesio", dose:"3 compresse (300 mg)", when:"con la cena", slot:"cena", note:"A stomaco pieno. Se l'intestino si scioglie, scendi a 2"},
+  {k:"ashwa", n:"Ashwagandha", tl:"ashwagandha", dose:"2 caramelle gommose", when:"con la cena", slot:"cena", note:"Non di più: hanno dolcificanti lassativi. Effetto dopo 4–8 settimane"},
   {k:"caffe", n:"Caffè", dose:"1–2 espressi", when:"45' prima della seduta", hard:true}
 ];
 function integList(plan, T){
