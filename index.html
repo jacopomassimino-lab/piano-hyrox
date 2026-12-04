@@ -1748,7 +1748,7 @@ const S = {
   menuDay:0, blockSel:null, oggi:null,
   menuRot:null, spesaRot:null, swaps:{}, prezzi:{},
   rip:[], leiWeek:null, leiOffice:null, integ:{},
-  turni:{}, giornata:{commute:25, pranzoNegozio:true, dopoCena:true}, salti:{}, forza:{}, mcp:null, syncInfo:"", syncCls:"", turnoOpen:false
+  turni:{}, giornata:{commute:25, pranzoNegozio:true, dopoCena:true}, salti:{}, forza:{}, varianti:{}, mcp:null, syncInfo:"", syncCls:"", turnoOpen:false
 };
 try { S.swaps = JSON.parse(localStorage.getItem("piano-hyrox-swaps") || "{}") || {}; } catch(_) { S.swaps = {}; }
 if (LEI){ try { const x = JSON.parse(localStorage.getItem("piano-hyrox-settimana") || "null"); if (x && Array.isArray(x.week) && x.week.length === 7){ S.leiWeek = x.week; S.leiOffice = x.office || null; } } catch(_){} }
@@ -2066,7 +2066,14 @@ function svGroups(lines){
 }
 const kgShort = (t, kg) => t === "db2" ? `2×${kgNum(kg)}` : kgNum(kg);
 /* righe della seduta: per lei si generano settimana per settimana */
-function sLines(key, blk, w){
+/* versione di un giorno preciso (es. seduta alleggerita): sostituisce le righe del piano solo per quella data */
+function variantOf(dk, key){
+  if (LEI || !dk || !S.varianti) return null;
+  const v = S.varianti[dk];
+  return v && Array.isArray(v.lines) && v.lines.length && (!key || !v.key || v.key === key) ? v : null;
+}
+function sLines(key, blk, w, dk){
+  const vv = variantOf(dk, key); if (vv) return vv.lines;
   if (LEI) return ["IA","IB","IC","ID","FA","FB","SC","TM"].includes(key) ? leiLines(key, w) : [];
   return blk.s[key] || [];
 }
@@ -2082,7 +2089,7 @@ function sessionViewHTML(key, blk, w, o){
   if (RL) return `<div class="sv-box">${RL.map(([es,dose,nota]) => `<div class="sv-li"><span class="sv-es">${fillZ(es)}</span>${dose ? `<span class="sv-dose">${fillZ(dose)}</span>` : ""}${nota ? `<span class="small muted">${fillZ(nota)}</span>` : ""}</div>`).join("")}</div>`;
   const before = o.dk || tomorrowIso(), wc = clampW(w);
   let html = "";
-  for (const g of svGroups(sLines(key, blk, w))){
+  for (const g of svGroups(sLines(key, blk, w, o.dk))){
     if (/^Riscaldamento/i.test(g.title)){
       html += `<div class="sv-warm"><span class="eyebrow">${fillZ(g.title)}</span><span>${g.lines.map(l => fillZ(l[0])).join(" · ")}</span></div>`;
       continue;
@@ -2257,7 +2264,7 @@ function bevelPlain(t){
 function bevelText(key, blk, w, dk){
   w = clampW(w || blk.w[0]); dk = dk || tomorrowIso();
   const s = SESS[key], out = [`${s.nome} - ${s.sotto} (Piano Hyrox, blocco ${blk.n} ${blk.nome}, settimana ${w})`];
-  for (const l of blk.s[key]){
+  for (const l of (variantOf(dk, key) || {lines:blk.s[key] || []}).lines){
     if (typeof l === "string"){ out.push("", bevelPlain(l.slice(1)).toUpperCase()); continue; }
     const [es, dose, nota] = l, m = metaOf(l);
     let peso = "";
@@ -2439,9 +2446,13 @@ function weekAssign(d, withPrev = true){
 function dayPlan(d){
   if (LEI) return dayPlanLei(d);
   const dk = iso(d), di = dow(d), t = S.turni[dk] || null, as = weekAssign(d);
-  const key = as ? as.keys[di] : WEEKPLAN[di].key;
+  const vk = S.varianti && S.varianti[dk] && S.varianti[dk].key;
+  const key = vk && SESS[vk] ? vk : as ? as.keys[di] : WEEKPLAN[di].key;
   const tipo = (key === "R1" || key === "R2") ? "rest" : "train";
-  return {dk, di, key, tipo, turno:t, slot: tipo === "train" ? slotFor(t, key) : null, moved: !!(as && as.moved)};
+  const vo = S.varianti && S.varianti[dk] && /^\d{1,2}:\d{2}$/.test(S.varianti[dk].ora || "") ? S.varianti[dk].ora.split(":").map(Number) : null;
+  let slot = tipo === "train" ? slotFor(t, key) : null;
+  if (vo && tipo === "train"){ const st = vo[0]*60 + vo[1], fb = blocksOf(t); slot = {start:st, end:st + (SESS_DUR[key] || 60), when: fb.length && st < fb[0][0] ? "prima del turno" : fb.length ? "dopo il turno" : "giornata libera"}; }
+  return {dk, di, key, tipo, turno:t, slot, moved: !!(as && as.moved) || !!vo};
 }
 /* orari dei pasti attorno a turno e allenamento */
 function mealTimes(plan, meals){
@@ -2597,8 +2608,8 @@ function renderOggi(){
   const slotTxt = plan.slot ? `${hm(plan.slot.start)}–${hm(plan.slot.end)}` : sess.dur;
   const sBox = $("oggiSess"), ae = document.activeElement;
   if (!(ae && sBox.contains(ae) && ae.tagName === "INPUT")){
-    const canLog = dd <= 0 && sLines(plan.key, blk, w).some(l => isLogLine(metaOf(l)));
-    const u = SESS_UI[plan.key];
+    const canLog = dd <= 0 && sLines(plan.key, blk, w, dk).some(l => isLogLine(metaOf(l)));
+    const vr = variantOf(dk, plan.key), u = vr ? {t:vr.titolo || (SESS_UI[plan.key] || {}).t || sess.sotto, p:vr.nota || ""} : SESS_UI[plan.key];
     const logTxt = !LEI ? "Dopo ogni esercizio correggi i kg se ne hai usati altri e tocca com'è andata: le sedute dopo si aggiornano." : plan.key === "TM" ? "Scrivi il risultato di ogni test e tocca Salva: finisce nel Diario." : "Dopo ogni esercizio scrivi quante ne hai fatte e tocca com'è andata: la volta dopo ti dico a quanto puntare.";
     sBox.innerHTML = `
       <div class="sv-head"><span class="eyebrow">Blocco ${blk.n} ${esc(blk.nome)}${w>=1&&w<=WEEKS?` · settimana ${w}`:""}${tipo==="train" ? ` · ${slotTxt}` : ""}</span><h2 class="sv-title">${u ? esc(u.t) : esc(sess.sotto)}</h2>${canLog ? `<p class="sv-purpose">${logTxt}</p>` : u ? `<p class="sv-purpose">${esc(u.p)}</p>` : ""}</div>
@@ -3104,7 +3115,7 @@ function wkSteps(dk, key){
   const d = parse(dk), w = clampW(weekOf(d)), blk = blockOf(w);
   if (!LEI && (key === "INT" || key === "Z2")) return wkRunSteps(key, w);
   const steps = [];
-  for (const g of svGroups(sLines(key, blk, w))){
+  for (const g of svGroups(sLines(key, blk, w, dk))){
     const title = stripZ(g.title || "");
     if (/^Riscaldamento/i.test(title)){ steps.push({t:"info", group:"Riscaldamento", name:"Riscaldamento", list:g.lines.map(l => [stripZ(l[0]), stripZ(l[1] || "")]), mins:minsOf(title) || 10}); continue; }
     const cg = title.match(/^Circuito\s*·\s*(\d+)\s*giri/i);
@@ -4047,6 +4058,7 @@ function subscribeAll(db){
   db.doc("config/prezzi").onSnapshot(snap=>{ const d = snap.exists ? snap.data() : {}; const clean = {}; for (const [k,v] of Object.entries(d||{})) if (PRICES[k] && typeof v==="number" && v>0) clean[k]=v; S.prezzi = clean; renderSpesa(); }, onErr);
   db.collection("turni").onSnapshot(snap=>{ const o = {}; snap.docs.forEach(x=>{ o[x.id] = x.data(); }); S.turni = o; _assign.clear(); renderOggi(); }, onErr);
   db.doc("config/giornata").onSnapshot(snap=>{ if (snap.exists){ const g = snap.data(), c = Number(g.commute); if (c >= 0 && c <= 120) S.giornata.commute = c; if (typeof g.pranzoNegozio === "boolean") S.giornata.pranzoNegozio = g.pranzoNegozio; if (typeof g.dopoCena === "boolean") S.giornata.dopoCena = g.dopoCena; _assign.clear(); renderOggi(); } }, onErr);
+  if (!LEI) db.doc("config/varianti").onSnapshot(snap=>{ const d = snap.exists ? (snap.data() || {}) : {}; const o = {}; for (const [k,v] of Object.entries(d.days || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && v && Array.isArray(v.lines)) o[k] = v; S.varianti = o; _assign.clear(); renderOggi(); if (typeof renderAllenamento === "function") renderAllenamento(); }, onErr);
   if (!LEI) db.doc("config/salti").onSnapshot(snap=>{ const d = snap.exists ? (snap.data() || {}) : {}; const o = {}, f = {}; for (const [k,v] of Object.entries(d.days || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k)){ if (v === true) o[k] = true; else if (v === "train") f[k] = true; } S.salti = o; S.forza = f; _assign.clear(); renderOggi(); if (typeof renderAllenamento === "function") renderAllenamento(); }, onErr);
   db.doc("config/profilo").onSnapshot(snap=>{ if (snap.exists){ const d = snap.data(); if (d.fcmax && d.fcrest){ S.zone = {max:d.fcmax, rest:d.fcrest}; renderAll(); } } }, onErr);
   db.doc("config/piatti").onSnapshot(snap=>{
