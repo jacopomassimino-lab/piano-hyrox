@@ -2026,21 +2026,23 @@ function zoneTag(z){
   const a = zs[arr[0]-1].a, b = zs[arr[arr.length-1]-1].b;
   return `<span class="ztag"><i style="background:${ZCOL[zLast(z)]}"></i>${arr.length > 1 ? `Z${arr[0]}–Z${arr[1]}` : `Z${arr[0]}`} · ${a}–${b}</span>`;
 }
-function runPlan(key, w){
+function runPlan(key, w, dk){
   w = clampW(w);
   if (key === "Z2"){ const m = RUN_Z2[w]; return {total:m, approx:false, segs:[{m, z:2}], z2:true}; }
-  const R = RUN_INT[bIdx(w) + 1], n = R.n[w] || 4, on = R.on(w), off = R.off;
+  /* ripetute ridotte per un giorno (rientro da malattia, stanchezza): config/salti → rip[data] */
+  const ov = dk && S.runN && S.runN[dk] ? S.runN[dk] : 0;
+  const R = RUN_INT[bIdx(w) + 1], n = ov || R.n[w] || 4, on = R.on(w), off = R.off;
   const segs = [{m:R.warm[0], z:R.warm[1]}];
   for (let i = 0; i < n; i++){ segs.push({m:on[0], z:zLast(on[1])}); segs.push({m:off[0], z:off[1]}); }
   segs.push({m:R.cool[0], z:R.cool[1]});
-  return {total:Math.round(segs.reduce((a,s)=>a+s.m,0)), approx:bIdx(w) > 0, segs, note:R.note, rows:[
+  return {total:Math.round(segs.reduce((a,s)=>a+s.m,0)), approx:bIdx(w) > 0, segs, note:ov ? `Oggi ${ov} ripetute invece di ${R.n[w] || 4}: rientro leggero.${R.note ? " " + R.note : ""}` : R.note, rows:[
     {d:`${R.warm[0]}'`, t:R.warm[2], z:[R.warm[1]]},
     {d:`${n}×`, t:on[2], sub:`poi ${off[2]}`, z:[on[1], off[1]]},
     {d:`${R.cool[0]}'`, t:R.cool[2], z:[R.cool[1]]}
   ]};
 }
-function runViewHTML(key, w){
-  const P = runPlan(key, w), z2 = zones()[1];
+function runViewHTML(key, w, dk){
+  const P = runPlan(key, w, dk), z2 = zones()[1];
   const desc = P.z2 ? `${P.total} minuti in zona 2` : P.rows.map(r => `${r.d} ${r.t}${r.sub ? " " + r.sub : ""}`).join(", ");
   let html = `<div class="run">
     <div class="run-top"><div><span class="eyebrow">${key === "Z2" ? "Corsa · zona 2" : "Corsa · ripetute"}</span><div class="run-min">${P.approx ? "circa " : ""}${P.total} minuti</div></div><span class="tag">Sett. ${clampW(w)}</span></div>
@@ -2094,7 +2096,7 @@ function restLinesOf(key, w){
 const isLogLine = m => !!(m && ((m.ex && !m.alt) || m.bw || m.test));
 function sessionViewHTML(key, blk, w, o){
   o = o || {};
-  if (!LEI && (key === "INT" || key === "Z2")) return runViewHTML(key, w);
+  if (!LEI && (key === "INT" || key === "Z2")) return runViewHTML(key, w, o.dk);
   const RL = restLinesOf(key, w);
   if (RL) return `<div class="sv-box">${RL.map(([es,dose,nota]) => `<div class="sv-li"><span class="sv-es">${fillZ(es)}</span>${dose ? `<span class="sv-dose">${fillZ(dose)}</span>` : ""}${nota ? `<span class="small muted">${fillZ(nota)}</span>` : ""}</div>`).join("")}</div>`;
   const before = o.dk || tomorrowIso(), wc = clampW(w);
@@ -2674,7 +2676,7 @@ function renderOggi(){
     if (val) days[dk] = val; else delete days[dk];
     const o = {}, f = {}; for (const [k,v] of Object.entries(days)){ if (v === true) o[k] = true; else f[k] = true; }
     S.salti = o; S.forza = f; _assign.clear(); renderOggi(); if (typeof renderAllenamento === "function") renderAllenamento();
-    if (S.db && S.canWrite !== false){ try { await S.db.doc("config/salti").set({days}); } catch(_){ const m = $("qSessMsg"); if (m){ m.className = "msg err"; m.textContent = "Applicato, ma non salvato: riprova."; } } }
+    if (S.db && S.canWrite !== false){ try { await S.db.doc("config/salti").set({days, rip:S.runN || {}}); } catch(_){ const m = $("qSessMsg"); if (m){ m.className = "msg err"; m.textContent = "Applicato, ma non salvato: riprova."; } } }
   };
   if ($("qSkip")) $("qSkip").onclick = () => setDay(true);
   if ($("qUnskip")) $("qUnskip").onclick = () => setDay(null);
@@ -3108,8 +3110,8 @@ function wkLine(l, group, w, dk){
   }
   return {t:"info", group, name:es, text:d, nota, mins:minsOf(d), sled};
 }
-function wkRunSteps(key, w){
-  const P = runPlan(key, w), z = zones(), zt = zz => { const a = Array.isArray(zz) ? zz : [zz], lo = z[a[0]-1], hi = z[a[a.length-1]-1]; return `Z${a.join("–Z")} · ${lo.a}–${hi.b} bpm`; };
+function wkRunSteps(key, w, dk){
+  const P = runPlan(key, w, dk), z = zones(), zt = zz => { const a = Array.isArray(zz) ? zz : [zz], lo = z[a[0]-1], hi = z[a[a.length-1]-1]; return `Z${a.join("–Z")} · ${lo.a}–${hi.b} bpm`; };
   const ph = [];
   if (P.z2) ph.push({lab:"Corsa in zona 2", m:P.total, z:zt(2)});
   else {
@@ -3123,7 +3125,7 @@ function wkRunSteps(key, w){
 }
 function wkSteps(dk, key){
   const d = parse(dk), w = clampW(weekOf(d)), blk = blockOf(w);
-  if (!LEI && (key === "INT" || key === "Z2")) return wkRunSteps(key, w);
+  if (!LEI && (key === "INT" || key === "Z2")) return wkRunSteps(key, w, dk);
   const steps = [];
   for (const g of svGroups(sLines(key, blk, w, dk))){
     const title = stripZ(g.title || "");
@@ -4069,7 +4071,7 @@ function subscribeAll(db){
   db.collection("turni").onSnapshot(snap=>{ const o = {}; snap.docs.forEach(x=>{ o[x.id] = x.data(); }); S.turni = o; _assign.clear(); renderOggi(); }, onErr);
   db.doc("config/giornata").onSnapshot(snap=>{ if (snap.exists){ const g = snap.data(), c = Number(g.commute); if (c >= 0 && c <= 120) S.giornata.commute = c; if (typeof g.pranzoNegozio === "boolean") S.giornata.pranzoNegozio = g.pranzoNegozio; if (typeof g.dopoCena === "boolean") S.giornata.dopoCena = g.dopoCena; _assign.clear(); renderOggi(); } }, onErr);
   if (!LEI) db.doc("config/varianti").onSnapshot(snap=>{ const d = snap.exists ? (snap.data() || {}) : {}; const o = {}; for (const [k,v] of Object.entries(d.days || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && v && Array.isArray(v.lines)) o[k] = v; S.varianti = o; _assign.clear(); renderOggi(); if (typeof renderAllenamento === "function") renderAllenamento(); }, onErr);
-  if (!LEI) db.doc("config/salti").onSnapshot(snap=>{ const d = snap.exists ? (snap.data() || {}) : {}; const o = {}, f = {}; for (const [k,v] of Object.entries(d.days || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k)){ if (v === true) o[k] = true; else if (v === "train") f[k] = true; } S.salti = o; S.forza = f; _assign.clear(); renderOggi(); if (typeof renderAllenamento === "function") renderAllenamento(); }, onErr);
+  if (!LEI) db.doc("config/salti").onSnapshot(snap=>{ const d = snap.exists ? (snap.data() || {}) : {}; const o = {}, f = {}; for (const [k,v] of Object.entries(d.days || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k)){ if (v === true) o[k] = true; else if (v === "train") f[k] = true; } S.salti = o; S.forza = f; const rn = {}; for (const [k,v] of Object.entries(d.rip || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number(v) >= 1 && Number(v) <= 20) rn[k] = Math.round(Number(v)); S.runN = rn; _assign.clear(); renderOggi(); if (typeof renderAllenamento === "function") renderAllenamento(); }, onErr);
   db.doc("config/profilo").onSnapshot(snap=>{ if (snap.exists){ const d = snap.data(); if (d.fcmax && d.fcrest){ S.zone = {max:d.fcmax, rest:d.fcrest}; renderAll(); } } }, onErr);
   db.doc("config/piatti").onSnapshot(snap=>{
     if (!snap.exists) return; const d = snap.data() || {};
